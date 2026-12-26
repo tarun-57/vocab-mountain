@@ -3,7 +3,7 @@
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 const words = JSON.parse(readFileSync('src/data/words.json', 'utf8'))
-const URL_ = 'http://localhost:4179/vocab-mountain/', dir = process.argv[2]
+const URL_ = process.env.APP_URL ?? 'http://localhost:4179/vocab-mountain/', dir = process.argv[2]
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' })
 const norm = s => s.replace(/\s+/g, ' ').trim()
 let failed = 0

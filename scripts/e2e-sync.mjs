@@ -13,7 +13,7 @@ const check = (ok, m) => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', 
 const device = async () => {
   const p = await (await b.createBrowserContext()).newPage()
   p.on('pageerror', e => check(false, 'page error ' + e.message))
-  await p.goto('http://localhost:4179/vocab-mountain/', { waitUntil: 'networkidle0' })
+  await p.goto(process.env.APP_URL ?? 'http://localhost:4179/vocab-mountain/', { waitUntil: 'networkidle0' })
   const click = async t => { const h = (await p.evaluateHandle(t => [...document.querySelectorAll('button,a')].find(b => b.textContent.includes(t) && !b.disabled), t)).asElement(); if (!h) throw Error(`no "${t}": ` + await p.evaluate(() => document.body.innerText.slice(0, 400))); await h.evaluate(e => e.click()); await nap(80) }
   const synced = () => p.waitForFunction(() => document.body.innerText.includes('Up to date'), { timeout: 15000 })
   const st = () => p.evaluate(() => JSON.parse(localStorage['vocab-mountain']))
