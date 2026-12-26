@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Start } from '../App'
+import { Session, type Outcome, type SessionKind } from '../engine/session'
+import { PASS, dayPlan, dueIds, levelOf, totalXp } from '../engine/plan'
+import { distractors, shuffle, typedOk } from '../engine/quiz'
+import type { Item, Rating, Word } from '../engine/types'
+import { WORDS, commit, state, track } from '../store'
+import { bad, confetti, fanfare, good, say } from '../fx'
+import { Bar, Details, Icon, Say, Sentence } from '../ui'
+import { campStep } from './Home'
+
+const RATES: { r: Rating; label: string }[] = [{ r: 1, label: 'Forgot' }, { r: 2, label: 'Hard' }, { r: 3, label: 'Good' }, { r: 4, label: 'Easy' }]
+
+export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; exit: () => void }) {
+  const [s] = useState(() => new Session(kind, WORDS, state, Date.now()))
+  const [lvl0] = useState(() => levelOf(totalXp(state)).lvl)
+  const [it, setIt] = useState<Item | undefined>(s.current)
+  const [turn, setTurn] = useState(0)
+  const [fb, setFb] = useState<(Outcome & { picked?: Word }) | null>(null)
+  const [over, setOver] = useState(!s.current)
+  const shownAt = useRef(Date.now())
+
+  const next = useCallback(() => {
+    setFb(null)
+    if (!s.current) setOver(true)
+    setIt(s.current)
+    setTurn(t => t + 1)
+    shownAt.current = Date.now()
+    scrollTo(0, 0)
+  }, [s])
+
+  const answer = useCallback((r: Rating, picked?: Word) => {
+    if (!it || fb) return
+    const now = Date.now(), ms = now - shownAt.current
+    // A slow multiple-choice answer was probably worked out, not known.
+    const rating: Rating = r === 3 && it.mode !== 'flip' && it.mode !== 'intro' && ms > 14_000 ? 2 : r
+    const o = s.answer(rating, now, picked?.id)
+    track(o, s.combo, ms, it.mode !== 'intro', now)
+    commit()
+    if (it.mode === 'intro') { next(); return }
+    if (o.correct) good(s.combo); else bad()
+    // The flip card already showed the answer.
+    if (it.mode === 'flip') { next(); return }
+    setFb({ ...o, picked })
+  }, [it, fb, s, next])
+
+  // Right answers move on by themselves; wrong ones wait to be read.
+  useEffect(() => {
+    if (!fb?.correct) return
+    const t = setTimeout(next, 1300)
+    return () => clearTimeout(t)
+  }, [fb, next])
+
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { if (over) exit(); else setOver(true) }
+      if (fb && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); next() }
+    }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [fb, next, over, exit])
+
+  if (over || !it) return <Summary s={s} kind={kind} start={start} exit={exit} levelUp={levelOf(totalXp(state)).lvl > lvl0} />
+  const w = s.word(it.id)
+  const tag = it.mode === 'intro' ? 'New word' : it.kind === 'retry' ? 'Once more' : it.kind === 'review' ? `From camp ${w.g}` : it.kind === 'test' ? 'Camp test' : ''
+  return (
+    <div className="play">
+      <header>
+        <button className="iconbtn" aria-label="End session" onClick={() => setOver(true)}><Icon name="close" /></button>
+        {s.progress === null ? <span className="count">{s.answered} answered</span> : <Bar v={s.progress} label="Session progress" />}
+        <span className={`combo ${s.combo >= 5 ? 'hot' : ''}`} key={s.combo} aria-label={`Combo ${s.combo}`}><Icon name="flame" />{s.combo}</span>
+      </header>
+      <main key={turn} className="stage">
+        {tag && <p className="tag">{tag}</p>}
+        <Question it={it} w={w} fb={fb} answer={answer} />
+      </main>
+      {fb && (
+        <div className={`feedback ${fb.correct ? 'yes' : 'no'}`} role="status">
+          <div className="inner">
+            <div className="fbhead"><b>{fb.correct ? `+${fb.xp} XP` : w.w}</b>{!fb.correct && <Say w={w.w} />}{fb.old && <span>Remembered after days away</span>}</div>
+            {!fb.correct && <Details w={w} />}
+            {fb.picked && <p className="picked"><b>{fb.picked.w}</b> means {fb.picked.m}</p>}
+            <button className="btn primary" autoFocus onClick={next}>Continue</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Question({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; answer: (r: Rating, picked?: Word) => void }) {
+  if (it.mode === 'intro') return <Intro w={w} done={() => answer(3)} />
+  if (it.mode === 'flip') return <Flip w={w} answer={answer} />
+  if (it.mode === 'type') return <Typed w={w} fb={fb} answer={answer} />
+  return <Choice it={it} w={w} fb={fb} answer={answer} />
+}
+
+function Intro({ w, done }: { w: Word; done: () => void }) {
+  useEffect(() => {
+    if (state.cfg?.sound) say(w.w)
+    const f = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); done() } }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [w, done])
+  return (
+    <>
+      <div className="card"><div className="head"><h1 className="word">{w.w}</h1><Say w={w.w} /></div><Details w={w} /></div>
+      <button className="btn primary big" onClick={done}>Got it</button>
+    </>
+  )
+}
+
+function Choice({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; answer: (r: Rating, p?: Word) => void }) {
+  const opts = useMemo(() => shuffle([w, ...distractors(w, WORDS, state)]), [w])
+  const [pick, setPick] = useState<Word | null>(null)
+  const choose = useCallback((o: Word) => { if (!fb) { setPick(o); answer(o === w ? 3 : 1, o === w ? undefined : o) } }, [fb, w, answer])
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (fb) return
+      if (opts[+e.key - 1]) choose(opts[+e.key - 1])
+      if (e.key === '0') answer(1)
+    }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [opts, choose, fb, answer])
+  const byMeaning = it.mode === 'meaning'
+  return (
+    <>
+      {byMeaning ? <div className="prompt head"><h1 className="word">{w.w}</h1><Say w={w.w} /></div>
+        : it.mode === 'word' ? <h1 className="prompt def">{w.m}</h1>
+        : <h1 className="prompt sentence"><Sentence ex={w.ex} blank={!fb} /></h1>}
+      <div className={`opts ${byMeaning ? '' : 'short'}`}>
+        {opts.map((o, i) => (
+          <button key={o.id} disabled={!!fb} onClick={() => choose(o)}
+            className={fb ? (o === w ? 'opt right' : o === pick ? 'opt wrong' : 'opt faded') : 'opt'}>
+            <kbd>{i + 1}</kbd>{byMeaning ? o.m : o.w}
+          </button>
+        ))}
+      </div>
+      <button className="btn quiet" disabled={!!fb} onClick={() => answer(1)}>I don’t know</button>
+    </>
+  )
+}
+
+function Typed({ w, fb, answer }: { w: Word; fb: Outcome | null; answer: (r: Rating) => void }) {
+  const [v, setV] = useState('')
+  return (
+    <form className="typed" onSubmit={e => { e.preventDefault(); if (v.trim() && !fb) answer(typedOk(v, w.w) ? 3 : 1) }}>
+      <h1 className="prompt def">{w.m}</h1>
+      <p className="ex"><Sentence ex={w.ex} blank={!fb} /></p>
+      <input value={v} onChange={e => setV(e.target.value)} readOnly={!!fb} autoFocus autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
+        aria-label="Type the word" placeholder={`${w.w[0]}… (${w.w.length} letters)`} />
+      <button className="btn primary big" disabled={!v.trim() || !!fb}>Check</button>
+      <button type="button" className="btn quiet" disabled={!!fb} onClick={() => answer(1)}>I don’t know</button>
+    </form>
+  )
+}
+
+function Flip({ w, answer }: { w: Word; answer: (r: Rating) => void }) {
+  const [open, setOpen] = useState(false)
+  const [dx, setDx] = useState(0)
+  const from = useRef<number | null>(null)
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (!open && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setOpen(true) }
+      if (open && RATES[+e.key - 1]) answer(RATES[+e.key - 1].r)
+    }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [open, answer])
+  const end = () => {
+    if (from.current === null) return
+    from.current = null
+    if (Math.abs(dx) > 90) answer(dx > 0 ? 3 : 1)
+    setDx(0)
+  }
+  return (
+    <>
+      <div className={`card flip ${dx > 90 ? 'keep' : dx < -90 ? 'drop' : ''}`} style={dx ? { transform: `translateX(${dx}px) rotate(${dx / 24}deg)`, transition: 'none' } : undefined}
+        onClick={() => setOpen(true)}
+        onPointerDown={e => { if (open) from.current = e.clientX }}
+        onPointerMove={e => { if (from.current !== null) setDx(e.clientX - from.current) }}
+        onPointerUp={end} onPointerLeave={end} onPointerCancel={() => { from.current = null; setDx(0) }}>
+        <div className="head"><h1 className="word">{w.w}</h1><Say w={w.w} /></div>
+        {open ? <Details w={w} /> : <p className="note">Say the meaning to yourself first.</p>}
+      </div>
+      {open ? (
+        <>
+          <div className="rates">{RATES.map((x, i) => <button key={x.r} className={`btn r${x.r}`} onClick={() => answer(x.r)}><kbd>{i + 1}</kbd>{x.label}</button>)}</div>
+          <p className="note center touch">Swipe right if you knew it, left if you forgot.</p>
+        </>
+      ) : <button className="btn primary big" onClick={() => setOpen(true)}>Show meaning</button>}
+    </>
+  )
+}
+
+function Summary({ s, kind, start, exit, levelUp }: { s: Session; kind: SessionKind; start: Start; exit: () => void; levelUp: boolean }) {
+  const won = s.passed === true
+  useEffect(() => { if (won) { confetti(); fanfare() } else if (levelUp) fanfare() }, [won, levelUp])
+  const now = Date.now()
+  const missed = [...s.missed].sort((a, b) => b[1] - a[1]).map(([id]) => s.word(id))
+  const p = dayPlan(state, WORDS, now)
+  const g = 'group' in kind ? kind.group : 0
+  const ended = !s.current
+  const ready = kind.type === 'learn' && campStep(state, g).ready
+  const summit = won && p.group === null
+
+  const title = summit ? 'You reached the summit' : won ? `Camp ${g} is lit` :
+    s.passed === false ? 'Not quite yet' : ready ? `Camp ${g} learned` : !s.answered ? (s.total || kind.type === 'endless' ? 'Session ended' : 'Nothing to practise yet') : ended ? 'Session complete' : 'Good stretch'
+  const text = summit ? 'All 1,110 words. Endless practice now keeps them sharp until the exam.' : won ? `${s.right} of ${s.total} on the test.` :
+    s.passed === false ? `${s.right} of ${s.total}. You need ${PASS}. The misses are below: read them, then go again.` :
+    ready ? 'Now prove it: 30 questions, 26 to pass.' : kind.type === 'learn' && !ended ? 'Your place in this camp is saved.' : ''
+
+  const due = dueIds(state, now).length
+  const go: { label: string; run: () => void } =
+    s.passed === false || ready ? { label: ready ? 'Take the test' : 'Retake the test', run: () => start({ type: 'test', group: g }) } :
+    kind.type === 'endless' ? { label: 'Keep going', run: () => start(kind) } :
+    kind.type === 'learn' && !ended ? { label: 'Resume', run: () => start(kind) } :
+    due >= 40 || (kind.type === 'review' && due) ? { label: `Review ${due} words`, run: () => start({ type: 'review' }) } :
+    p.group && p.done < p.quota ? { label: `On to camp ${p.group}`, run: () => start({ type: campStep(state, p.group!).ready ? 'test' : 'learn', group: p.group! }) } :
+    { label: 'Endless practice', run: () => start({ type: 'endless', scope: p.group ? 'known' : 'all' }) }
+
+  return (
+    <main className="summary">
+      {won && <div className="lantern" aria-hidden="true" />}
+      <h1>{title}</h1>
+      {text && <p className="lede">{text}</p>}
+      {levelUp && <p className="levelup">Level {levelOf(totalXp(state)).lvl} reached</p>}
+      {s.answered > 0 && (
+        <dl className="tiles">
+          <div><dt>XP</dt><dd>{s.xp}</dd></div>
+          <div><dt>Correct</dt><dd>{Math.round((s.right / s.answered) * 100)}%</dd></div>
+          <div><dt>Best combo</dt><dd>{s.best}</dd></div>
+        </dl>
+      )}
+      <div className="row"><button className="btn primary big" onClick={go.run}>{go.label}</button><button className="btn big" onClick={exit}>Back to the mountain</button></div>
+      {missed.length > 0 && (
+        <section className="list"><h2>Words you missed</h2>
+          {missed.slice(0, 30).map(w => <details key={w.id}><summary><b>{w.w}</b><span>{w.m}</span></summary><Details w={w} /></details>)}
+        </section>
+      )}
+    </main>
+  )
+}
