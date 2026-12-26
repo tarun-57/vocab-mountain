@@ -2,6 +2,7 @@ import type { Start } from '../App'
 import { WORDS, saveFailed, useStore } from '../store'
 import { EVEREST, altitude, dayPlan, groupsOf, known, levelOf, quests, streakOf, totalXp } from '../engine/plan'
 import type { State } from '../engine/types'
+import { cloudReady, status } from '../cloud'
 import { Bar, Icon } from '../ui'
 
 const GROUPS = groupsOf(WORDS)
@@ -108,6 +109,7 @@ export function Home({ start }: { start: Start }) {
       </section>
       <div className="side">
         {saveFailed && <p className="warn">This browser is blocking storage, so progress will not be saved.</p>}
+        {cloudReady && !status.user && <p className="local">Progress is saved in this browser only. <a href="#settings">Sign in to sync</a></p>}
         <section className="next">
           <h1>{title}</h1>
           <p>{text}</p>

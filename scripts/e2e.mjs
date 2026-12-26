@@ -44,7 +44,7 @@ async function run(name, viewport) {
     return i
   }
   await p.goto(URL_, { waitUntil: 'networkidle0' })
-  await shot('setup'); await wide('setup')
+  await shot('welcome'); await wide('welcome'); await click('Continue without'); await shot('setup'); await wide('setup')
   await click('Start climbing'); await shot('home-new'); await wide('home')
   check(await p.evaluate(() => { const r = document.querySelector('.next .primary').getBoundingClientRect(); return r.bottom <= innerHeight }), `${name}: main button visible without scrolling`)
   await click('Learn camp 1')

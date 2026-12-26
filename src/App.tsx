@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { SessionKind } from './engine/session'
 import { useStore } from './store'
+import { needsAccount } from './cloud'
 import { Icon } from './ui'
+import { Welcome } from './screens/Account'
 import { Home } from './screens/Home'
 import { Setup } from './screens/Setup'
 import { Words } from './screens/Words'
@@ -29,6 +31,7 @@ export function App() {
   }, [])
   const start: Start = kind => { setPlay(p => ({ kind, n: (p?.n ?? 0) + 1 })); scrollTo(0, 0) }
 
+  if (needsAccount()) return <Welcome />
   if (!st.cfg) return <Setup />
   if (play) return <Play key={play.n} kind={play.kind} start={start} exit={() => setPlay(null)} />
   return (

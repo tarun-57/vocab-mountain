@@ -63,6 +63,8 @@ kbd { display: none; font: 600 .8rem/1 inherit; color: var(--soft); border: 1px 
 .side { display: grid; gap: 1rem; align-content: start; }
 .next { background: var(--panel); border-radius: 22px; padding: 1.15rem; display: grid; gap: .55rem; }
 .next p { color: var(--soft); } .next .btn.primary { margin-top: .35rem; } .next .row .btn { flex: 1; white-space: nowrap; font-size: .95rem; }
+.local { color: var(--soft); font-size: .925rem; } .local a { color: var(--amber); font-weight: 650; }
+.setup form .row .btn { flex: 1; }
 .quests { display: grid; gap: .8rem; padding: .3rem .2rem; }
 .quest { display: grid; grid-template-columns: 1fr auto; gap: .35rem; } .quest .bar { grid-column: 1 / -1; }
 .quest em { font-style: normal; color: var(--soft); font-variant-numeric: tabular-nums; } .quest.done em { color: var(--mint); } .quest.done .bar i { background: var(--mint); }

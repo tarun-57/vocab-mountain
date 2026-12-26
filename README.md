@@ -24,7 +24,7 @@ npm run simulate -- 14 10   # simulated learner: 14 days of learning, 10 until t
 
 ## Sync between devices
 
-Create an account in Settings, then sign in with it on your other devices. Progress and notes live in a Supabase project, where row-level security keeps each account to its own row. The key in `src/config.ts` is the public one.
+The app asks for an account first. Sign in with the same one in every browser. Progress and notes live in a Supabase project, where row-level security keeps each account to its own row. The key in `src/config.ts` is the public one.
 
 To run your own copy: create a Supabase project, run `supabase/schema.sql`, apply `supabase/config.toml`, and change `src/config.ts`. `scripts/e2e-sync.mjs` tests it.
 
