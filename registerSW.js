@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/vocab-mountain/sw.js', { scope: '/vocab-mountain/' })})}
