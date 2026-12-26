@@ -20,7 +20,7 @@ npm run build
 npm run simulate -- 14 10   # simulated learner: 14 days of learning, 10 until the exam
 ```
 
-`scripts/e2e.mjs` plays the built app in Chrome. Pushing to `main` tests and deploys to GitHub Pages.
+`scripts/e2e.mjs` plays the built app in Chrome. `npm run deploy` tests, builds and publishes to GitHub Pages.
 
 ## Sync between devices
 
