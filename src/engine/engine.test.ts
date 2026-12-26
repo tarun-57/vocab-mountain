@@ -129,6 +129,31 @@ describe('quiz', () => {
     expect(asked).toBeGreaterThanOrEqual(10)
     expect(asked).toBeLessThan(60)
   })
+  it('offers options close in meaning', () => {
+    const st = fresh()
+    for (const w of words) expect(distractors(w, words, st).filter(o => w.near.includes(o.id)).length, w.w).toBe(3)
+  }, 30_000)
+  it('has a complete Sentence Equivalence question for every word', () => {
+    for (const { w, eq } of words) {
+      expect(eq.s.split('___'), w).toHaveLength(2)
+      expect(new Set([...eq.a, ...eq.x]).size, w).toBe(6)
+      expect(eq.why, w).toBeTruthy()
+    }
+  })
+  it('gives no credit for half a pair, but does not treat the word as forgotten', () => {
+    const st = fresh(); clear(st, 1, T0)
+    const now = T0 + 4 * DAY, s = new Session({ type: 'pairs' }, words, st, now), id = s.current!.id, before = st.cards[id].s
+    const o = s.answer(2, now, undefined, true)
+    expect([o.correct, o.xp, st.cards[id].l]).toEqual([false, 0, 0])
+    expect(st.cards[id].s).toBeGreaterThan(before)
+    expect(s.queue.some(q => q.kind === 'retry')).toBe(false)
+  })
+  it('GRE practice asks every learned word once before repeating', () => {
+    const st = fresh(); clear(st, 1, T0); clear(st, 2, T0)
+    const s = new Session({ type: 'pairs' }, words, st, T0 + DAY), ids = new Set<string>()
+    for (let i = 0; i < 57; i++) { expect(s.current!.mode).toBe('pair'); ids.add(s.current!.id); s.answer(3, T0 + DAY) }
+    expect(ids.size).toBe(57)
+  })
   it('forgives one typo', () => { expect([typedOk('loquacius', 'loquacious'), typedOk('loqush', 'loquacious'), typedOk('bot', 'boor')]).toEqual([true, false, false]) })
 })
 describe('progress', () => {

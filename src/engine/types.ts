@@ -7,6 +7,9 @@ export interface Word {
   ex: string // target word wrapped in *asterisks*
   hook: string
   more: string[] // quiz-only sentences, never shown while studying
+  near: string[] // ids of words close in meaning but wrong, for multiple choice
+  /** Sentence Equivalence: both of `a` fit the blank, none of `x` does. */
+  eq: { s: string; a: [string, string]; x: string[]; why: string }
 }
 
 /** Memory state of one word. Times are epoch ms. */
@@ -51,11 +54,11 @@ export interface State {
   cleared: Record<string, number> // group -> time it was cleared
   days: Record<string, Record<string, DayStats>> // date -> device -> stats
   mix: Record<string, number> // "idA|idB" -> times confused
-  sent: Record<string, number> // word id -> sentence questions answered, to rotate them
+  sent: Record<string, number> // word id -> sentence questions answered, to rotate them; "pair:<id>" -> pair questions
   notes: Record<string, Note> // word id -> the learner's own note
 }
 
 export type Rating = 1 | 2 | 3 | 4 // Again, Hard, Good, Easy
-export type Mode = 'intro' | 'meaning' | 'word' | 'cloze' | 'type' | 'flip'
+export type Mode = 'intro' | 'meaning' | 'word' | 'cloze' | 'type' | 'flip' | 'pair'
 export type Kind = 'learn' | 'review' | 'retry' | 'test' | 'free'
 export interface Item { id: string; mode: Mode; kind: Kind }

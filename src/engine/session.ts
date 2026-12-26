@@ -1,6 +1,6 @@
 import type { Card, Item, Kind, Mode, Rating, State, Word } from './types'
 import { grade, newCard, recall } from './memory'
-import { mixKey, pickMode, shuffle, type Rng } from './quiz'
+import { mixKey, pairKey, pickMode, shuffle, type Rng } from './quiz'
 import { PASS, dueIds, summitAt } from './plan'
 import { DAY } from './time'
 
@@ -11,6 +11,7 @@ export type SessionKind =
   | { type: 'practice'; group: number }
   | { type: 'mixups' }
   | { type: 'endless'; scope: 'known' | 'all' }
+  | { type: 'pairs' }
 
 export interface Outcome { xp: number; correct: boolean; graduated: boolean; old: boolean }
 
@@ -74,17 +75,19 @@ export class Session {
         break
       }
       case 'endless':
+      case 'pairs':
         this.total = 0
         for (let i = 0; i < 3; i++) this.pushEndless(now)
     }
   }
 
+  private get endless() { return this.kind.type === 'endless' || this.kind.type === 'pairs' }
   get current(): Item | undefined { return this.queue[0] }
   word(id: string) { return this.byId.get(id)! }
 
   /** 0-1, or null when there is no end. */
   get progress(): number | null {
-    if (this.kind.type === 'endless') return null
+    if (this.endless) return null
     if (!this.total) return 1
     if (this.kind.type === 'learn') {
       const g = this.kind.group
@@ -94,10 +97,11 @@ export class Session {
     return 1 - new Set(this.queue.map(q => q.id)).size / this.total
   }
 
-  answer(r: Rating, now: number, confusedWith?: string): Outcome {
+  /** `half`: the word was picked but its partner was not. No credit, as in the exam, yet not forgotten either. */
+  answer(r: Rating, now: number, confusedWith?: string, half = false): Outcome {
     const it = this.queue.shift()!
     const before = this.st.cards[it.id]
-    const out: Outcome = { xp: 0, correct: r > 1, graduated: false, old: false }
+    const out: Outcome = { xp: 0, correct: r > 1 && !half, graduated: false, old: false }
 
     if (it.mode === 'intro') {
       this.save(it.id, { ...(before ?? newCard()), st: 1, u: now })
@@ -110,6 +114,7 @@ export class Session {
 
     this.answered++
     if (it.mode === 'cloze' || it.mode === 'type') this.st.sent[it.id] = (this.st.sent[it.id] ?? 0) + 1
+    if (it.mode === 'pair') this.st.sent[pairKey(it.id)] = (this.st.sent[pairKey(it.id)] ?? 0) + 1
     if (out.correct) {
       this.right++
       this.combo++
@@ -130,7 +135,7 @@ export class Session {
     } else {
       out.old = out.correct && !!before?.n && now - before.t >= 3 * DAY
       this.save(it.id, grade(it.id, before, r, this.st.cfg, now))
-      if (!out.correct && it.kind !== 'test') this.insert({ id: it.id, mode: 'meaning', kind: 'retry' }, RETRY_GAP)
+      if (r === 1 && it.kind !== 'test') this.insert({ id: it.id, mode: 'meaning', kind: 'retry' }, RETRY_GAP)
     }
 
     if (out.correct) out.xp = this.score(it, before, now)
@@ -157,7 +162,7 @@ export class Session {
 
   /** Pays for remembering what was hard to remember, not for tapping through easy cards. */
   private score(it: Item, before: Card | undefined, now: number) {
-    const base = { intro: 2, meaning: 6, word: 7, cloze: 8, flip: 8, type: 14 }[it.mode]
+    const base = { intro: 2, meaning: 6, word: 7, cloze: 8, flip: 8, type: 14, pair: 18 }[it.mode]
     const risk = before?.n && it.kind !== 'learn' ? 1 - recall(before, now) : 0
     const age = before?.n ? Math.min(1, before.s / 14) : 0
     return Math.round(base * (1 + Math.min(1, this.combo / 20)) * (1 + risk * 3 + age))
@@ -171,7 +176,7 @@ export class Session {
         this.queue.unshift(this.item(this.due.shift()!, 'review'))
         this.sinceReview = 0
       }
-    } else if (this.kind.type === 'endless') {
+    } else if (this.endless) {
       while (this.queue.length < 3) this.pushEndless(now)
     } else if (this.kind.type === 'test' && !this.queue.length) {
       this.passed = this.right >= Math.min(PASS, this.total)
@@ -186,7 +191,7 @@ export class Session {
   }
 
   private save(id: string, c: Card) { this.st.cards[id] = c }
-  private item(id: string, kind: Kind): Item { return { id, kind, mode: pickMode(this.st.cards[id], this.rnd) } }
+  private item(id: string, kind: Kind): Item { return { id, kind, mode: pickMode(this.st.cards[id], this.rnd, !this.st.sent[pairKey(id)]) } }
   private insert(it: Item, gap: number) {
     let at = Math.min(gap, this.queue.length)
     while (this.queue[at]?.mode === 'intro') at++ // never split a block of new words
@@ -212,20 +217,22 @@ export class Session {
   /** Endless: likely-forgotten and hard words first, and every word gets a turn before the exam. */
   private pushEndless(now: number) {
     const all = this.kind.type === 'endless' && this.kind.scope === 'all'
+    const pairs = this.kind.type === 'pairs'
     const pool = this.words.filter(w => all || this.st.cards[w.id]?.st === 3)
     if (!pool.length) return
     const block = new Set([...this.recent.slice(-Math.min(60, Math.floor(pool.length * 0.6))), ...this.queue.map(q => q.id)])
     const since = summitAt(this.st, this.words) ?? now - 7 * DAY
-    let best: Word | null = null, top = -1
+    let best: Word | null = null, top = -Infinity
     for (const w of pool) {
       if (block.has(w.id)) continue
       const c = this.st.cards[w.id]
       const score = (1 - recall(c, now)) * 2 + (c?.d ?? 5) / 20 + Math.min(4, c?.l ?? 0) * 0.1 +
-        (!c || c.t <= since ? 1 : 0) + this.rnd() * 0.8
+        (!c || c.t <= since ? 1 : 0) + this.rnd() * 0.8 -
+        (pairs ? 4 * (this.st.sent[pairKey(w.id)] ?? 0) : 0) // unseen questions first
       if (score > top) { top = score; best = w }
     }
     const pick = best ?? pool[Math.floor(this.rnd() * pool.length)]
     this.recent.push(pick.id)
-    this.queue.push(this.item(pick.id, 'free'))
+    this.queue.push(pairs ? { id: pick.id, mode: 'pair', kind: 'free' } : this.item(pick.id, 'free'))
   }
 }

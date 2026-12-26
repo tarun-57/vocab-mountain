@@ -9,6 +9,8 @@ A flashcard app for 1,110 GRE words in 37 groups of 30, for phone and desktop. I
 - **Reviews:** [FSRS](https://github.com/open-spaced-repetition/ts-fsrs) schedules each word for when recall drops to about 90%, capped so it comes back before the exam.
 - **Endless practice:** likely-forgotten words first, and every word gets a turn before the exam.
 - **Fresh sentences:** tests use four extra sentences per word in rotation, never the one on the study card.
+- **GRE questions:** Sentence Equivalence in the exam's format, picking the two of six words that fit.
+- **Options:** wrong answers are close in meaning, plus words you have mixed up before.
 - **Notes:** add your own to any word; they show with its answer and together on the Notes page.
 
 ## Commands

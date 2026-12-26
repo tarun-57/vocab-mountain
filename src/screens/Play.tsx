@@ -36,12 +36,12 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
     scrollTo(0, 0)
   }, [s])
 
-  const answer = useCallback((r: Rating, picked?: Word) => {
+  const answer = useCallback((r: Rating, picked?: Word, half = false) => {
     if (!it || fb) return
     const now = Date.now(), ms = now - shownAt.current
     // A slow multiple-choice answer was probably worked out, not known.
-    const rating: Rating = r === 3 && it.mode !== 'flip' && it.mode !== 'intro' && ms > 14_000 ? 2 : r
-    const o = s.answer(rating, now, picked?.id)
+    const rating: Rating = r === 3 && it.mode !== 'flip' && it.mode !== 'intro' && ms > (it.mode === 'pair' ? 60_000 : 14_000) ? 2 : r
+    const o = s.answer(rating, now, picked?.id, half)
     track(o, s.combo, ms, it.mode !== 'intro', now)
     commit()
     if (it.mode === 'intro') { next(); return }
@@ -53,10 +53,10 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
 
   // Right answers move on by themselves; wrong ones wait to be read.
   useEffect(() => {
-    if (!fb?.correct) return
+    if (!fb?.correct || it?.mode === 'pair') return // pair answers come with an explanation to read
     const t = setTimeout(next, 1300)
     return () => clearTimeout(t)
-  }, [fb, next])
+  }, [fb, next, it])
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -71,7 +71,8 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
   if (over || !it) return <Summary s={s} kind={kind} start={start} exit={exit} levelUp={levelOf(totalXp(state)).lvl > lvl0} />
   const w = s.word(it.id)
   const bySentence = it.mode === 'cloze' || it.mode === 'type'
-  const tag = it.mode === 'intro' ? 'New word' : it.kind === 'retry' ? 'Once more' : it.kind === 'review' ? `From camp ${w.g}` : it.kind === 'test' ? 'Camp test' : ''
+  const pair = it.mode === 'pair'
+  const tag = it.mode === 'intro' ? 'New word' : it.kind === 'retry' ? 'Once more' : it.kind === 'review' ? `From camp ${w.g}` : it.kind === 'test' ? 'Camp test' : pair ? 'Sentence Equivalence' : ''
   return (
     <div className="play">
       <header>
@@ -88,6 +89,7 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
         <div className={`feedback ${fb.correct ? 'yes' : 'no'}`} role="status">
           <div className="inner">
             <div className="fbhead"><b>{fb.correct ? `+${fb.xp} XP` : w.w}</b>{fb.old && <span>Remembered after days away</span>}</div>
+            {pair && <p className="why"><b>{w.eq.a.join(' and ')}</b>{w.eq.why}</p>}
             {!fb.correct && <Details w={w} ex={bySentence ? asked : undefined} />}
             {fb.picked && <p className="picked"><b>{fb.picked.w}</b> means {fb.picked.m}</p>}
             <button className="btn primary" autoFocus onClick={next}>Continue</button>
@@ -98,7 +100,10 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
   )
 }
 
-function Question({ it, w, ex, fb, answer }: { it: Item; w: Word; ex: string; fb: Outcome | null; answer: (r: Rating, picked?: Word) => void }) {
+type Answer = (r: Rating, picked?: Word, half?: boolean) => void
+
+function Question({ it, w, ex, fb, answer }: { it: Item; w: Word; ex: string; fb: Outcome | null; answer: Answer }) {
+  if (it.mode === 'pair') return <Pair w={w} fb={fb} answer={answer} />
   if (it.mode === 'flip') return <Flip w={w} answer={answer} />
   if (it.mode === 'type') return <Typed w={w} ex={ex} fb={fb} answer={answer} />
   return <Choice it={it} w={w} ex={ex} fb={fb} answer={answer} />
@@ -171,6 +176,47 @@ function Choice({ it, w, ex, fb, answer }: { it: Item; w: Word; ex: string; fb: 
   )
 }
 
+/** GRE Sentence Equivalence: choose the two options that fit and mean the same. */
+function Pair({ w, fb, answer }: { w: Word; fb: Outcome | null; answer: Answer }) {
+  const opts = useMemo(() => shuffle([...w.eq.a, ...w.eq.x]), [w])
+  const [pick, setPick] = useState<string[]>([])
+  const toggle = useCallback((o: string) => { if (!fb) setPick(p => (p.includes(o) ? p.filter(x => x !== o) : p.length < 2 ? [...p, o] : p)) }, [fb])
+  const check = useCallback(() => {
+    if (fb || pick.length !== 2) return
+    const [own, partner] = w.eq.a, hasOwn = pick.includes(own)
+    if (hasOwn && pick.includes(partner)) answer(3)
+    else if (hasOwn) answer(2, undefined, true)
+    else answer(1, WORDS.find(x => x.id !== w.id && w.eq.x.includes(x.w) && pick.includes(x.w)))
+  }, [fb, pick, w, answer])
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (fb || writing(e)) return
+      if (opts[+e.key - 1]) toggle(opts[+e.key - 1])
+      if (e.key === '0') answer(1)
+      if (e.key === 'Enter' && pick.length === 2) { e.preventDefault(); check() }
+    }
+    addEventListener('keydown', f)
+    return () => removeEventListener('keydown', f)
+  }, [opts, toggle, check, answer, fb, pick])
+  const [a, b] = w.eq.s.split('___')
+  return (
+    <>
+      <h1 className="prompt sentence pairs">{a}<span className="blank" aria-label="blank" />{b}</h1>
+      <p className="note center">Pick the two words that fit and give the same meaning.</p>
+      <div className="opts short">
+        {opts.map((o, i) => (
+          <button key={o} disabled={!!fb} aria-pressed={pick.includes(o)} onClick={() => toggle(o)}
+            className={fb ? (w.eq.a.includes(o) ? 'opt right' : pick.includes(o) ? 'opt wrong' : 'opt faded') : 'opt'}>
+            <kbd>{i + 1}</kbd>{o}
+          </button>
+        ))}
+      </div>
+      <button className="btn primary big" disabled={pick.length !== 2 || !!fb} onClick={check}>Check</button>
+      <button className="btn quiet" disabled={!!fb} onClick={() => answer(1)}>I don’t know</button>
+    </>
+  )
+}
+
 function Typed({ w, ex, fb, answer }: { w: Word; ex: string; fb: Outcome | null; answer: (r: Rating) => void }) {
   const [v, setV] = useState('')
   return (
@@ -236,7 +282,7 @@ function Summary({ s, kind, start, exit, levelUp }: { s: Session; kind: SessionK
   const summit = won && p.group === null
 
   const title = summit ? 'You reached the summit' : won ? `Camp ${g} is lit` :
-    s.passed === false ? 'Not quite yet' : ready ? `Camp ${g} learned` : !s.answered ? (s.total || kind.type === 'endless' ? 'Session ended' : 'Nothing to practise yet') : ended ? 'Session complete' : 'Good stretch'
+    s.passed === false ? 'Not quite yet' : ready ? `Camp ${g} learned` : !s.answered ? (s.total || kind.type === 'endless' || kind.type === 'pairs' ? 'Session ended' : 'Nothing to practise yet') : ended ? 'Session complete' : 'Good stretch'
   const text = summit ? 'All 1,110 words. Endless practice now keeps them sharp until the exam.' : won ? `${s.right} of ${s.total} on the test.` :
     s.passed === false ? `${s.right} of ${s.total}. You need ${PASS}. The misses are below: read them, then go again.` :
     ready ? 'Now prove it: 30 questions, 26 to pass.' : kind.type === 'learn' && !ended ? 'Your place in this camp is saved.' : ''
@@ -244,7 +290,7 @@ function Summary({ s, kind, start, exit, levelUp }: { s: Session; kind: SessionK
   const due = dueIds(state, now).length
   const go: { label: string; run: () => void } =
     s.passed === false || ready ? { label: ready ? 'Take the test' : 'Retake the test', run: () => start({ type: 'test', group: g }) } :
-    kind.type === 'endless' ? { label: 'Keep going', run: () => start(kind) } :
+    kind.type === 'endless' || kind.type === 'pairs' ? { label: 'Keep going', run: () => start(kind) } :
     kind.type === 'learn' && !ended ? { label: 'Resume', run: () => start(kind) } :
     due >= 40 || (kind.type === 'review' && due) ? { label: `Review ${due} words`, run: () => start({ type: 'review' }) } :
     p.group && p.done < p.quota ? { label: `On to camp ${p.group}`, run: () => start({ type: campStep(state, p.group!).ready ? 'test' : 'learn', group: p.group! }) } :

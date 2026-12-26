@@ -70,6 +70,7 @@ export function Home({ start }: { start: Start }) {
   } : null
   const endless = { label: 'Endless practice', go: () => start({ type: 'endless', scope: p.group ? 'known' : 'all' }) }
   const anyKnown = Object.values(st.cards).some(k => k.st === 3)
+  const pairs = { label: 'GRE questions', go: () => start({ type: 'pairs' }) }
 
   let title: string, text: string, main: typeof review, side: (typeof review)[]
   if (p.due && (p.reviewFirst || !camp || quotaDone)) {
@@ -93,6 +94,8 @@ export function Home({ start }: { start: Start }) {
     main = camp
     side = [...(p.due ? [review] : []), ...(anyKnown ? [endless] : [])]
   }
+
+  if (anyKnown) side = [...side, pairs]
 
   return (
     <div className="home">

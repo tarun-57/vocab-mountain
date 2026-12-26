@@ -23,13 +23,23 @@ async function run(name, viewport) {
     for (; i < max; i++) {
       const q = await p.evaluate(() => {
         const t = s => document.querySelector(s)?.textContent ?? ''
-        return { play: !!document.querySelector('.play'), word: t('.word'), def: t('.prompt.def'), sent: t('.prompt.sentence'), opts: [...document.querySelectorAll('.opt')].map(o => o.lastChild.textContent), flip: !!document.querySelector('.flip'), typed: !!document.querySelector('.typed') }
+        return { play: !!document.querySelector('.play'), word: t('.word'), def: t('.prompt.def'), sent: t('.prompt.sentence'), opts: [...document.querySelectorAll('.opt')].map(o => o.lastChild.textContent), flip: !!document.querySelector('.flip'), typed: !!document.querySelector('.typed'), pair: !!document.querySelector('.pairs') }
       })
       if (!q.play) break
-      const mode = q.typed ? 'type' : q.flip ? 'flip' : q.def ? 'word' : q.sent ? 'cloze' : q.opts.length ? 'meaning' : 'intro'
+      const mode = q.pair ? 'pair' : q.typed ? 'type' : q.flip ? 'flip' : q.def ? 'word' : q.sent ? 'cloze' : q.opts.length ? 'meaning' : 'intro'
       if (!seen.has(mode)) { seen.add(mode); await new Promise(r => setTimeout(r, 260)); await shot('q-' + mode); await wide(mode) }
       if (mode === 'intro') { await p.click('.pager .primary'); await new Promise(r => setTimeout(r, 40)); continue }
       if (mode === 'flip') { await click('Show meaning'); await click(wrong(i) ? 'Forgot' : 'Good'); continue }
+      if (mode === 'pair') {
+        const w = words.find(w => norm(w.eq.s.replace('___', '')) === norm(q.sent)), ok = q.opts.map((o, i) => [w.eq.a.includes(o), i + 1])
+        const picks = wrong(i) ? ok.filter(x => !x[0]).slice(0, 2) : ok.filter(x => x[0])
+        for (const [, k] of picks) await p.keyboard.press(String(k))
+        await new Promise(r => setTimeout(r, 40)); await p.keyboard.press('Enter'); await new Promise(r => setTimeout(r, 60))
+        const fb = await p.evaluate(() => document.querySelector('.feedback')?.className ?? '')
+        if (fb.includes('yes') === !!wrong(i)) check(false, `${name}: pair graded wrongly for ${w.w}`)
+        if (!seen.has('pairfb')) { seen.add('pairfb'); await new Promise(r => setTimeout(r, 250)); await shot('pair-answer') }
+        await click('Continue'); continue
+      }
       if (q.sent) sents.push(q.sent)
       const w = words.filter(w => q.word ? w.w === q.word : q.def ? w.m === q.def : w.more.some(s => norm(s.replace(/\*.*\*/, '')) === norm(q.sent)))
       if (mode === 'type') { if (wrong(i)) await click('I don’t know'); else { await p.type('.typed input', w[0].w); await click('Check') } }
@@ -83,9 +93,11 @@ async function run(name, viewport) {
   await click('Climb'); await click('Endless')
   check(await play(i => i % 8 === 1, 45) === 45, `${name}: endless keeps going`)
   await p.keyboard.press('Escape'); await new Promise(r => setTimeout(r, 100)); await click('Back to the mountain')
+  await click('Climb'); await click('GRE questions'); check(await play(i => i % 5 === 2, 20) === 20, `${name}: GRE questions keep going`)
+  await p.keyboard.press('Escape'); await new Promise(r => setTimeout(r, 100)); await click('Back to the mountain')
   for (const t of ['Words', 'Notes', 'Progress', 'Settings']) { await click(t); await new Promise(r => setTimeout(r, 150)); await shot(t.toLowerCase()); await wide(t) }
   await click('Progress'); await click('Drill mix-ups'); check(await play(() => false) >= 2, `${name}: mix-ups drill`)
-  check(['intro', 'meaning', 'word', 'cloze', 'type', 'flip'].every(m => seen.has(m)), `${name}: every question type appeared`)
+  check(['intro', 'meaning', 'word', 'cloze', 'type', 'flip', 'pair'].every(m => seen.has(m)), `${name}: every question type appeared`)
   check(sents.length > 20 && new Set(sents).size === sents.length, `${name}: ${sents.length} sentence questions, none repeated`)
   const before = await p.evaluate(() => Object.keys(JSON.parse(localStorage['vocab-mountain']).cards).length)
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1)); await p.reload({ waitUntil: 'networkidle0' })

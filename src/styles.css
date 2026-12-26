@@ -97,6 +97,9 @@ input::placeholder { color: #a091c4; }
 .opt:hover:not(:disabled) { border-color: var(--violet); } .opt:active:not(:disabled) { transform: scale(.98); }
 .opt.right { background: #17523f; border-color: var(--mint); } .opt.wrong { background: #5d2230; border-color: var(--coral); } .opt.faded { opacity: .45; }
 @media (min-width: 560px) { .opts.short { grid-template-columns: 1fr 1fr; } }
+.opt[aria-pressed=true]:not(:disabled) { border-color: var(--amber); background: #4a3320; }
+.prompt.pairs { margin-bottom: 0; text-align: left; font-size: 1.2rem; }
+.why b { display: block; font-size: 1.1rem; }
 .card { background: var(--panel); border-radius: 24px; padding: 1.4rem; touch-action: pan-y; transition: transform .2s; }
 .flip { cursor: pointer; user-select: none; border: 2px solid transparent; } .flip.keep { border-color: var(--mint); } .flip.drop { border-color: var(--coral); }
 .details { display: grid; gap: .7rem; margin-top: .7rem; }
