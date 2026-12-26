@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Start } from '../App'
 import { Session, type Outcome, type SessionKind } from '../engine/session'
 import { PASS, dayPlan, dueIds, levelOf, totalXp } from '../engine/plan'
-import { distractors, shuffle, typedOk } from '../engine/quiz'
+import { distractors, quizSentence, shuffle, typedOk } from '../engine/quiz'
 import type { Item, Rating, Word } from '../engine/types'
 import { WORDS, commit, state, track } from '../store'
 import { bad, confetti, fanfare, good } from '../fx'
@@ -21,6 +21,9 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
   const shownAt = useRef(Date.now())
   // New words shown since the last question, so they can be paged back through.
   const [block, setBlock] = useState<string[]>(s.current?.mode === 'intro' ? [s.current.id] : [])
+
+  // Fixed for the whole turn: answering moves the rotation on.
+  const asked = useMemo(() => (it ? quizSentence(s.word(it.id), state) : ''), [turn])
 
   const next = useCallback(() => {
     setFb(null)
@@ -67,6 +70,7 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
 
   if (over || !it) return <Summary s={s} kind={kind} start={start} exit={exit} levelUp={levelOf(totalXp(state)).lvl > lvl0} />
   const w = s.word(it.id)
+  const bySentence = it.mode === 'cloze' || it.mode === 'type'
   const tag = it.mode === 'intro' ? 'New word' : it.kind === 'retry' ? 'Once more' : it.kind === 'review' ? `From camp ${w.g}` : it.kind === 'test' ? 'Camp test' : ''
   return (
     <div className="play">
@@ -78,13 +82,13 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
       <main key={it.mode === 'intro' ? 'intro' : turn} className="stage">
         {tag && <p className="tag">{tag}</p>}
         {it.mode === 'intro' ? <Intro seen={block.map(id => s.word(id))} left={s.queue.findIndex(q => q.mode !== 'intro') < 0 ? s.queue.length - 1 : s.queue.findIndex(q => q.mode !== 'intro') - 1} done={() => answer(3)} />
-          : <Question it={it} w={w} fb={fb} answer={answer} />}
+          : <Question it={it} w={w} ex={asked} fb={fb} answer={answer} />}
       </main>
       {fb && (
         <div className={`feedback ${fb.correct ? 'yes' : 'no'}`} role="status">
           <div className="inner">
             <div className="fbhead"><b>{fb.correct ? `+${fb.xp} XP` : w.w}</b>{fb.old && <span>Remembered after days away</span>}</div>
-            {!fb.correct && <Details w={w} />}
+            {!fb.correct && <Details w={w} ex={bySentence ? asked : undefined} />}
             {fb.picked && <p className="picked"><b>{fb.picked.w}</b> means {fb.picked.m}</p>}
             <button className="btn primary" autoFocus onClick={next}>Continue</button>
           </div>
@@ -94,10 +98,10 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
   )
 }
 
-function Question({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; answer: (r: Rating, picked?: Word) => void }) {
+function Question({ it, w, ex, fb, answer }: { it: Item; w: Word; ex: string; fb: Outcome | null; answer: (r: Rating, picked?: Word) => void }) {
   if (it.mode === 'flip') return <Flip w={w} answer={answer} />
-  if (it.mode === 'type') return <Typed w={w} fb={fb} answer={answer} />
-  return <Choice it={it} w={w} fb={fb} answer={answer} />
+  if (it.mode === 'type') return <Typed w={w} ex={ex} fb={fb} answer={answer} />
+  return <Choice it={it} w={w} ex={ex} fb={fb} answer={answer} />
 }
 
 /** Pages through a set of new words. Going back is free; only the newest card moves the session on. */
@@ -134,7 +138,7 @@ function Intro({ seen, left, done }: { seen: Word[]; left: number; done: () => v
   )
 }
 
-function Choice({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; answer: (r: Rating, p?: Word) => void }) {
+function Choice({ it, w, ex, fb, answer }: { it: Item; w: Word; ex: string; fb: Outcome | null; answer: (r: Rating, p?: Word) => void }) {
   const opts = useMemo(() => shuffle([w, ...distractors(w, WORDS, state)]), [w])
   const [pick, setPick] = useState<Word | null>(null)
   const choose = useCallback((o: Word) => { if (!fb) { setPick(o); answer(o === w ? 3 : 1, o === w ? undefined : o) } }, [fb, w, answer])
@@ -153,7 +157,7 @@ function Choice({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; 
     <>
       {byMeaning ? <div className="prompt head"><h1 className="word">{w.w}</h1></div>
         : it.mode === 'word' ? <h1 className="prompt def">{w.m}</h1>
-        : <h1 className="prompt sentence"><Sentence ex={w.ex} blank={!fb} /></h1>}
+        : <h1 className="prompt sentence"><Sentence ex={ex} blank={!fb} /></h1>}
       <div className={`opts ${byMeaning ? '' : 'short'}`}>
         {opts.map((o, i) => (
           <button key={o.id} disabled={!!fb} onClick={() => choose(o)}
@@ -167,12 +171,12 @@ function Choice({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; 
   )
 }
 
-function Typed({ w, fb, answer }: { w: Word; fb: Outcome | null; answer: (r: Rating) => void }) {
+function Typed({ w, ex, fb, answer }: { w: Word; ex: string; fb: Outcome | null; answer: (r: Rating) => void }) {
   const [v, setV] = useState('')
   return (
     <form className="typed" onSubmit={e => { e.preventDefault(); if (v.trim() && !fb) answer(typedOk(v, w.w) ? 3 : 1) }}>
       <h1 className="prompt def">{w.m}</h1>
-      <p className="ex"><Sentence ex={w.ex} blank={!fb} /></p>
+      <p className="ex"><Sentence ex={ex} blank={!fb} /></p>
       <input value={v} onChange={e => setV(e.target.value)} readOnly={!!fb} autoFocus autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
         aria-label="Type the word" placeholder={`${w.w[0]}… (${w.w.length} letters)`} />
       <button className="btn primary big" disabled={!v.trim() || !!fb}>Check</button>

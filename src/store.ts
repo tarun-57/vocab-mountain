@@ -10,12 +10,12 @@ const KEY = 'vocab-mountain'
 
 const blank = (): State => ({
   v: 1, epoch: 0, device: Math.random().toString(36).slice(2, 10), cfg: null,
-  cards: {}, cleared: {}, days: {}, mix: {}, notes: {},
+  cards: {}, cleared: {}, days: {}, mix: {}, sent: {}, notes: {},
 })
 const load = (): State => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (s?.v === 1) return { ...s, notes: s.notes ?? {} }
+    if (s?.v === 1) return { ...s, notes: s.notes ?? {}, sent: s.sent ?? {} }
   } catch { /* unreadable save: start fresh */ }
   return blank()
 }

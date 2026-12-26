@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import raw from '../data/words.json'
 import { grade, intervalCap, newCard, recall } from './memory'
 import { dayPlan, dueIds, levelOf, streakOf, summitAt } from './plan'
-import { distractors, tooClose, typedOk } from './quiz'
+import { distractors, quizSentence, tooClose, typedOk } from './quiz'
 import { Session } from './session'
 import { merge } from './sync'
 import { addDays, DAY, dayKey } from './time'
@@ -10,7 +10,7 @@ import type { State, Word } from './types'
 
 const words = raw as Word[]
 const T0 = new Date(2027, 0, 4, 10).getTime()
-const fresh = (): State => ({ v: 1, epoch: 0, device: 'a', cards: {}, cleared: {}, days: {}, mix: {}, notes: {}, cfg: { start: '2027-01-04', target: '2027-01-18', exam: '2027-01-28', sound: false, u: 1 } })
+const fresh = (): State => ({ v: 1, epoch: 0, device: 'a', cards: {}, cleared: {}, days: {}, mix: {}, sent: {}, notes: {}, cfg: { start: '2027-01-04', target: '2027-01-18', exam: '2027-01-28', sound: false, u: 1 } })
 const play = (s: Session, now: number, right = true, max = 5000) => { let n = 0; while (s.current && n++ < max) s.answer(right || s.current.mode === 'intro' ? 3 : 1, now); return n }
 const clear = (st: State, g: number, now: number) => { play(new Session({ type: 'learn', group: g }, words, st, now), now); const t = new Session({ type: 'test', group: g }, words, st, now); play(t, now); return t }
 
@@ -116,6 +116,19 @@ describe('quiz', () => {
     const st = fresh()
     for (const w of words) { const d = distractors(w, words, st); expect(d).toHaveLength(3); expect(d.some(o => tooClose(w, o))).toBe(false) }
   }, 30_000)
+  it('rotates through fresh sentences, never the one on the study card', () => {
+    for (const w of words) {
+      const st = fresh(), got = [0, 1, 2, 3].map(n => { st.sent[w.id] = n; return quizSentence(w, st) })
+      expect(new Set([w.ex, ...got]).size, w.w).toBe(5)
+      for (const s of got) expect(s.split('*'), w.w).toHaveLength(3)
+    }
+  })
+  it('counts only sentence questions towards the rotation', () => {
+    const st = fresh(); clear(st, 1, T0)
+    const asked = Object.values(st.sent).reduce((a, b) => a + b, 0)
+    expect(asked).toBeGreaterThanOrEqual(10)
+    expect(asked).toBeLessThan(60)
+  })
   it('forgives one typo', () => { expect([typedOk('loquacius', 'loquacious'), typedOk('loqush', 'loquacious'), typedOk('bot', 'boor')]).toEqual([true, false, false]) })
 })
 describe('progress', () => {

@@ -109,6 +109,7 @@ export class Session {
     }
 
     this.answered++
+    if (it.mode === 'cloze' || it.mode === 'type') this.st.sent[it.id] = (this.st.sent[it.id] ?? 0) + 1
     if (out.correct) {
       this.right++
       this.combo++

@@ -69,6 +69,9 @@ export const typedOk = (typed: string, w: string) => {
   return a === b || (b.length >= 6 && editDistance(a, b) <= 1)
 }
 
+/** The next unseen quiz sentence; repeats only after all of them were used. */
+export const quizSentence = (w: Word, st: State) => w.more[(st.sent[w.id] ?? 0) % w.more.length]
+
 export const splitSentence = (ex: string): [string, string, string] => {
   const p = ex.split('*')
   return [p[0] ?? '', p[1] ?? '', p.slice(2).join('')]

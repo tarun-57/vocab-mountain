@@ -16,7 +16,7 @@ async function run(name, viewport) {
   const shot = n => p.screenshot({ path: `${dir}/${name}-${n}.png` })
   const click = async t => { const h = await p.evaluateHandle(t => [...document.querySelectorAll('button,a')].find(b => b.textContent.includes(t) && !b.disabled), t); if (!h.asElement()) throw Error(`${name}: no button "${t}" on: ${await p.evaluate(() => document.body.innerText.slice(0, 300))}`); await h.asElement().evaluate(e => e.click()); await new Promise(r => setTimeout(r, 60)) }
   const wide = async n => check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: ${n} has no sideways scroll`)
-  const seen = new Set()
+  const seen = new Set(), sents = []
   /** Answers cards until the session ends; `wrong(i)` picks the misses. */
   const play = async (wrong, max = 400) => {
     let i = 0
@@ -30,7 +30,8 @@ async function run(name, viewport) {
       if (!seen.has(mode)) { seen.add(mode); await new Promise(r => setTimeout(r, 260)); await shot('q-' + mode); await wide(mode) }
       if (mode === 'intro') { await p.click('.pager .primary'); await new Promise(r => setTimeout(r, 40)); continue }
       if (mode === 'flip') { await click('Show meaning'); await click(wrong(i) ? 'Forgot' : 'Good'); continue }
-      const w = words.filter(w => q.word ? w.w === q.word : q.def ? w.m === q.def : norm(w.ex.replace(/\*.*\*/, '')) === norm(q.sent))
+      if (q.sent) sents.push(q.sent)
+      const w = words.filter(w => q.word ? w.w === q.word : q.def ? w.m === q.def : w.more.some(s => norm(s.replace(/\*.*\*/, '')) === norm(q.sent)))
       if (mode === 'type') { if (wrong(i)) await click('I don’t know'); else { await p.type('.typed input', w[0].w); await click('Check') } }
       else {
         const right = q.opts.findIndex(o => w.some(x => o === x.m || o === x.w))
@@ -85,6 +86,7 @@ async function run(name, viewport) {
   for (const t of ['Words', 'Notes', 'Progress', 'Settings']) { await click(t); await new Promise(r => setTimeout(r, 150)); await shot(t.toLowerCase()); await wide(t) }
   await click('Progress'); await click('Drill mix-ups'); check(await play(() => false) >= 2, `${name}: mix-ups drill`)
   check(['intro', 'meaning', 'word', 'cloze', 'type', 'flip'].every(m => seen.has(m)), `${name}: every question type appeared`)
+  check(sents.length > 20 && new Set(sents).size === sents.length, `${name}: ${sents.length} sentence questions, none repeated`)
   const before = await p.evaluate(() => Object.keys(JSON.parse(localStorage['vocab-mountain']).cards).length)
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1)); await p.reload({ waitUntil: 'networkidle0' })
   await p.setOfflineMode(true); await p.reload()

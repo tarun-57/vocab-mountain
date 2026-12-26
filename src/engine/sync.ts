@@ -22,6 +22,8 @@ export function merge(a: State, b: State): State {
   }
   const mix = { ...a.mix }
   for (const [k, n] of Object.entries(b.mix)) mix[k] = Math.max(n, mix[k] ?? 0)
+  const sent = { ...a.sent }
+  for (const [k, n] of Object.entries(b.sent ?? {})) sent[k] = Math.max(n, sent[k] ?? 0)
   const cfg = !a.cfg ? b.cfg : !b.cfg ? a.cfg : b.cfg.u > a.cfg.u ? b.cfg : a.cfg
-  return { ...a, cfg, cards, cleared, days, mix, notes }
+  return { ...a, cfg, cards, cleared, days, mix, sent, notes }
 }

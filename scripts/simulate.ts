@@ -8,10 +8,10 @@ import type { State, Word } from '../src/engine/types'
 const target = Number(process.argv[2] ?? 14), extra = Number(process.argv[3] ?? 10), seed = Number(process.argv[4] ?? 1)
 let x = seed * 7919
 const rnd = () => { x = (x + 0x6d2b79f5) | 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32 }
-const words: Word[] = Array.from({ length: 1110 }, (_, i) => ({ id: `${Math.floor(i / 30) + 1}.${(i % 30) + 1}`, g: Math.floor(i / 30) + 1, w: 'w' + i, m: 'm', syn: [], ex: '', hook: '' }))
+const words: Word[] = Array.from({ length: 1110 }, (_, i) => ({ id: `${Math.floor(i / 30) + 1}.${(i % 30) + 1}`, g: Math.floor(i / 30) + 1, w: 'w' + i, m: 'm', syn: [], ex: '', hook: '', more: [''] }))
 let now = new Date(2027, 0, 4, 9).getTime()
 const start = dayKey(now)
-const st: State = { v: 1, epoch: 0, device: 'sim', cards: {}, cleared: {}, days: {}, mix: {}, notes: {}, cfg: { start, target: addDays(start, target), exam: addDays(start, target + extra), sound: false, u: 0 } }
+const st: State = { v: 1, epoch: 0, device: 'sim', cards: {}, cleared: {}, days: {}, mix: {}, sent: {}, notes: {}, cfg: { start, target: addDays(start, target), exam: addDays(start, target + extra), sound: false, u: 0 } }
 const SEC = { intro: 9, meaning: 6, word: 6, cloze: 9, flip: 7, type: 10 }
 
 function run(kind: SessionKind, max = 1e5) {

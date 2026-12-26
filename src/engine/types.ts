@@ -6,6 +6,7 @@ export interface Word {
   syn: string[]
   ex: string // target word wrapped in *asterisks*
   hook: string
+  more: string[] // quiz-only sentences, never shown while studying
 }
 
 /** Memory state of one word. Times are epoch ms. */
@@ -50,6 +51,7 @@ export interface State {
   cleared: Record<string, number> // group -> time it was cleared
   days: Record<string, Record<string, DayStats>> // date -> device -> stats
   mix: Record<string, number> // "idA|idB" -> times confused
+  sent: Record<string, number> // word id -> sentence questions answered, to rotate them
   notes: Record<string, Note> // word id -> the learner's own note
 }
 

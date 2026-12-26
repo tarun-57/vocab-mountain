@@ -54,10 +54,10 @@ export function NoteBox({ w }: { w: Word }) {
   )
 }
 
-export const Details = ({ w }: { w: Word }) => (
+export const Details = ({ w, ex = w.ex }: { w: Word; ex?: string }) => (
   <div className="details">
     <p className="meaning">{w.m}</p>
-    <p className="ex"><Sentence ex={w.ex} /></p>
+    <p className="ex"><Sentence ex={ex} /></p>
     <p className="hook"><span>Hook</span>{w.hook}</p>
     <p className="syn">{w.syn.join(', ')}</p>
     <NoteBox w={w} />

@@ -8,6 +8,7 @@ A flashcard app for 1,110 GRE words in 37 groups of 30, for phone and desktop. I
 - **Camp test:** 26 of 30 clears it and opens the next. Known words can be tested out of.
 - **Reviews:** [FSRS](https://github.com/open-spaced-repetition/ts-fsrs) schedules each word for when recall drops to about 90%, capped so it comes back before the exam.
 - **Endless practice:** likely-forgotten words first, and every word gets a turn before the exam.
+- **Fresh sentences:** tests use four extra sentences per word in rotation, never the one on the study card.
 - **Notes:** add your own to any word; they show with its answer and together on the Notes page.
 
 ## Commands
@@ -36,4 +37,4 @@ To run your own copy: create a Supabase project, run `supabase/schema.sql`, appl
 
 ## Credits
 
-Word groups follow [GregMat's](https://www.gregmat.com) vocabulary list. This is an unofficial personal study tool. Meanings are rewritten. Some sentences and hooks are adapted from [en-vocab-mnemonics](https://huggingface.co/datasets/chiffonng/en-vocab-mnemonics) (Apache-2.0), [WordNet](https://wordnet.princeton.edu) and [Tatoeba](https://tatoeba.org) (CC BY 2.0); [this deck](https://github.com/asadsultanawan/gregmat_vocab_mountain_37_groups) was used as a reference.
+Word groups follow [GregMat's](https://www.gregmat.com) vocabulary list. This is an unofficial personal study tool. Meanings are rewritten. Some sentences and hooks are adapted from [en-vocab-mnemonics](https://huggingface.co/datasets/chiffonng/en-vocab-mnemonics) (Apache-2.0), [WordNet](https://wordnet.princeton.edu) [Tatoeba](https://tatoeba.org) (CC BY 2.0) and [Wiktionary](https://en.wiktionary.org) (CC BY-SA 4.0); [this deck](https://github.com/asadsultanawan/gregmat_vocab_mountain_37_groups) was used as a reference.
