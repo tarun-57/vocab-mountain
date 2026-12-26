@@ -101,7 +101,7 @@ export class Session {
 
     if (it.mode === 'intro') {
       this.save(it.id, { ...(before ?? newCard()), st: 1, u: now })
-      this.insert({ id: it.id, mode: 'meaning', kind: 'learn' }, 3)
+      this.queue.push({ id: it.id, mode: 'meaning', kind: 'learn' }) // quizzed once the whole set was shown
       out.xp = 2
       this.xp += 2
       this.after(it.kind, now)
@@ -166,7 +166,7 @@ export class Session {
     if (this.kind.type === 'learn') {
       this.sinceReview = kind === 'learn' ? this.sinceReview + 1 : 0
       this.refill()
-      if (this.sinceReview >= 4 && this.due.length && this.queue.length) {
+      if (this.sinceReview >= 3 && this.due.length && this.queue.length && this.queue[0].mode !== 'intro') {
         this.queue.unshift(this.item(this.due.shift()!, 'review'))
         this.sinceReview = 0
       }
@@ -186,13 +186,18 @@ export class Session {
 
   private save(id: string, c: Card) { this.st.cards[id] = c }
   private item(id: string, kind: Kind): Item { return { id, kind, mode: pickMode(this.st.cards[id], this.rnd) } }
-  private insert(it: Item, gap: number) { this.queue.splice(Math.min(gap, this.queue.length), 0, it) }
+  private insert(it: Item, gap: number) {
+    let at = Math.min(gap, this.queue.length)
+    while (this.queue[at]?.mode === 'intro') at++ // never split a block of new words
+    this.queue.splice(at, 0, it)
+  }
 
   /** Bring in the next set once the current one is thin, so repeats keep some distance. */
   private refill() {
     if (this.queue.filter(q => q.kind === 'learn').length > 2 || !this.pending.length) return
-    for (const id of this.pending.splice(0, SET)) {
-      const stage = this.st.cards[id]?.st ?? 0
+    const stageOf = (id: string) => this.st.cards[id]?.st ?? 0
+    for (const id of this.pending.splice(0, SET).sort((a, b) => Math.min(1, stageOf(a)) - Math.min(1, stageOf(b)))) {
+      const stage = stageOf(id)
       this.queue.push({ id, kind: 'learn', mode: stage === 0 ? 'intro' : stage === 1 ? 'meaning' : 'word' })
     }
   }

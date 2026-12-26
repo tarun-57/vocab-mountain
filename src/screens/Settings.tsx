@@ -33,7 +33,7 @@ export function Settings() {
         <DateFields target={cfg.target} exam={cfg.exam} onTarget={target => setConfig({ target, exam: cfg.exam < target ? target : cfg.exam })} onExam={exam => setConfig({ exam })} />
       </section>
       <section><h2>Sound</h2>
-        <label className="check"><input type="checkbox" checked={cfg.sound} onChange={e => setConfig({ sound: e.target.checked })} />Sounds, pronunciation and vibration</label>
+        <label className="check"><input type="checkbox" checked={cfg.sound} onChange={e => setConfig({ sound: e.target.checked })} />Sound effects and vibration</label>
       </section>
       <section><h2>Sync</h2>{cloudReady ? <Account /> : <p className="note">Sync is not connected yet, so progress stays on this device. Use a backup file to move it.</p>}</section>
       <section><h2>Backup</h2>

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { splitSentence } from './engine/quiz'
-import { say } from './fx'
 import { noteOf, setNote, useStore } from './store'
 import type { Word } from './engine/types'
 
@@ -15,16 +14,11 @@ const PATHS: Record<string, string> = {
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
   flame: 'M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3 2-4 .5 1.5 1 2 2 2 .5-3-.5-5.5 1-8.5z',
   close: 'M6 6l12 12M18 6 6 18',
-  sound: 'M4 10v4h4l5 4V6l-5 4zM16.5 9a4 4 0 0 1 0 6',
   snow: 'M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9',
   check: 'M5 12.5 10 17l9-10',
 }
 export const Icon = ({ name }: { name: string }) => (
   <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
-)
-
-export const Say = ({ w }: { w: string }) => (
-  <button className="iconbtn" aria-label={`Hear ${w}`} onClick={e => { e.stopPropagation(); say(w) }}><Icon name="sound" /></button>
 )
 
 export const Bar = ({ v, label }: { v: number; label: string }) => (

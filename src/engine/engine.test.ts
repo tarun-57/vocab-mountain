@@ -47,6 +47,19 @@ describe('sessions', () => {
     expect(clear(st, 1, T0).passed).toBe(true)
     expect(dayPlan(st, words, T0)).toMatchObject({ group: 2, done: 1, quota: 3 })
   })
+  it('shows each set of new words as one unbroken block', () => {
+    for (const miss of [0, 3]) {
+      const st = fresh(); clear(st, 1, T0)
+      const now = T0 + 8 * DAY, s = new Session({ type: 'learn', group: 2 }, words, st, now), runs: number[] = []
+      let run = 0, i = 0
+      while (s.current) {
+        if (s.current.mode === 'intro') run++
+        else if (run) { runs.push(run); run = 0 }
+        s.answer(s.current.mode !== 'intro' && miss && i++ % miss === 0 ? 1 : 3, now)
+      }
+      expect(runs).toEqual([6, 6, 6, 6, 6])
+    }
+  })
   it('resumes a half-finished camp', () => {
     const st = fresh(), s = new Session({ type: 'learn', group: 1 }, words, st, T0)
     for (let i = 0; i < 25; i++) s.answer(3, T0)

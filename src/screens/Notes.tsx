@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { WORDS, noteOf, useStore } from '../store'
-import { NoteBox, Say } from '../ui'
+import { NoteBox } from '../ui'
 
 export function Notes() {
   const st = useStore()
@@ -20,7 +20,7 @@ export function Notes() {
       {t && !noted.length && !others.length && <p className="note">No notes or words match “{q.trim()}”.</p>}
       {[...noted, ...others].map(w => (
         <article key={w.id} className="notecard">
-          <div className="notehead"><h2>{w.w}</h2><Say w={w.w} /></div>
+          <h2>{w.w}</h2>
           <p className="note">{w.m}</p>
           <NoteBox w={w} />
         </article>

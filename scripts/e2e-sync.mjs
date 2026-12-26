@@ -23,7 +23,7 @@ const device = async () => {
 try {
   const a = await device(), c = await device()
   await a.click('10 days'); await a.click('Start climbing'); await a.click('Learn camp 1'); await a.click('Add note')
-  await a.p.type('.notebox textarea', 'from the phone'); await a.click('Done'); await a.click('Got it'); await a.click('Got it')
+  await a.p.type('.notebox textarea', 'from the phone'); await a.click('Done'); await a.click('Next'); await a.click('Next')
   await a.p.keyboard.press('Escape'); await a.click('Back to'); await a.login('Create account')
   await c.click('Start climbing'); await c.login('Sign in')
   let s = await c.st()

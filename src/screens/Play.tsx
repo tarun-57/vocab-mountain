@@ -5,8 +5,8 @@ import { PASS, dayPlan, dueIds, levelOf, totalXp } from '../engine/plan'
 import { distractors, shuffle, typedOk } from '../engine/quiz'
 import type { Item, Rating, Word } from '../engine/types'
 import { WORDS, commit, state, track } from '../store'
-import { bad, confetti, fanfare, good, say } from '../fx'
-import { Bar, Details, Icon, Say, Sentence, writing } from '../ui'
+import { bad, confetti, fanfare, good } from '../fx'
+import { Bar, Details, Icon, Sentence, writing } from '../ui'
 import { campStep } from './Home'
 
 const RATES: { r: Rating; label: string }[] = [{ r: 1, label: 'Forgot' }, { r: 2, label: 'Hard' }, { r: 3, label: 'Good' }, { r: 4, label: 'Easy' }]
@@ -19,11 +19,15 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
   const [fb, setFb] = useState<(Outcome & { picked?: Word }) | null>(null)
   const [over, setOver] = useState(!s.current)
   const shownAt = useRef(Date.now())
+  // New words shown since the last question, so they can be paged back through.
+  const [block, setBlock] = useState<string[]>(s.current?.mode === 'intro' ? [s.current.id] : [])
 
   const next = useCallback(() => {
     setFb(null)
     if (!s.current) setOver(true)
-    setIt(s.current)
+    const c = s.current
+    setIt(c)
+    setBlock(b => (c?.mode === 'intro' ? [...b, c.id] : []))
     setTurn(t => t + 1)
     shownAt.current = Date.now()
     scrollTo(0, 0)
@@ -71,14 +75,15 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
         {s.progress === null ? <span className="count">{s.answered} answered</span> : <Bar v={s.progress} label="Session progress" />}
         <span className={`combo ${s.combo >= 5 ? 'hot' : ''}`} key={s.combo} aria-label={`Combo ${s.combo}`}><Icon name="flame" />{s.combo}</span>
       </header>
-      <main key={turn} className="stage">
+      <main key={it.mode === 'intro' ? 'intro' : turn} className="stage">
         {tag && <p className="tag">{tag}</p>}
-        <Question it={it} w={w} fb={fb} answer={answer} />
+        {it.mode === 'intro' ? <Intro seen={block.map(id => s.word(id))} left={s.queue.findIndex(q => q.mode !== 'intro') < 0 ? s.queue.length - 1 : s.queue.findIndex(q => q.mode !== 'intro') - 1} done={() => answer(3)} />
+          : <Question it={it} w={w} fb={fb} answer={answer} />}
       </main>
       {fb && (
         <div className={`feedback ${fb.correct ? 'yes' : 'no'}`} role="status">
           <div className="inner">
-            <div className="fbhead"><b>{fb.correct ? `+${fb.xp} XP` : w.w}</b>{!fb.correct && <Say w={w.w} />}{fb.old && <span>Remembered after days away</span>}</div>
+            <div className="fbhead"><b>{fb.correct ? `+${fb.xp} XP` : w.w}</b>{fb.old && <span>Remembered after days away</span>}</div>
             {!fb.correct && <Details w={w} />}
             {fb.picked && <p className="picked"><b>{fb.picked.w}</b> means {fb.picked.m}</p>}
             <button className="btn primary" autoFocus onClick={next}>Continue</button>
@@ -90,23 +95,41 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
 }
 
 function Question({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; answer: (r: Rating, picked?: Word) => void }) {
-  if (it.mode === 'intro') return <Intro w={w} done={() => answer(3)} />
   if (it.mode === 'flip') return <Flip w={w} answer={answer} />
   if (it.mode === 'type') return <Typed w={w} fb={fb} answer={answer} />
   return <Choice it={it} w={w} fb={fb} answer={answer} />
 }
 
-function Intro({ w, done }: { w: Word; done: () => void }) {
+/** Pages through a set of new words. Going back is free; only the newest card moves the session on. */
+function Intro({ seen, left, done }: { seen: Word[]; left: number; done: () => void }) {
+  const [back, setBack] = useState(0)
+  const from = useRef<number | null>(null)
+  const at = seen.length - 1 - back, w = seen[at], last = back === 0 && left === 0
+  const prev = useCallback(() => { if (at > 0) { setBack(b => b + 1); scrollTo(0, 0) } }, [at])
+  const next = useCallback(() => { if (back) { setBack(b => b - 1); scrollTo(0, 0) } else done() }, [back, done])
   useEffect(() => {
-    if (state.cfg?.sound) say(w.w)
-    const f = (e: KeyboardEvent) => { if (!writing(e) && (e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); done() } }
+    const f = (e: KeyboardEvent) => {
+      if (writing(e)) return
+      const onButton = e.target instanceof HTMLButtonElement
+      if (e.key === 'ArrowLeft') prev()
+      else if ((e.key === 'ArrowRight' && !last) || ((e.key === 'Enter' || e.key === ' ') && !onButton)) { e.preventDefault(); next() }
+    }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
-  }, [w, done])
+  }, [prev, next, last])
+  const end = (x: number) => {
+    const dx = from.current === null ? 0 : x - from.current
+    from.current = null
+    if (dx > 60) prev()
+    else if (dx < -60 && !last) next()
+  }
   return (
     <>
-      <div className="card"><div className="head"><h1 className="word">{w.w}</h1><Say w={w.w} /></div><Details w={w} /></div>
-      <button className="btn primary big" onClick={done}>Got it</button>
+      <p className="note center" aria-live="polite">{at + 1} of {seen.length + left}</p>
+      <div key={w.id} className="card" onPointerDown={e => { if (e.pointerType !== 'mouse') from.current = e.clientX }} onPointerUp={e => end(e.clientX)} onPointerCancel={() => { from.current = null }}>
+        <h1 className="word">{w.w}</h1><Details w={w} />
+      </div>
+      <div className="pager"><button className="btn big" disabled={at === 0} onClick={prev}>Previous</button><button className="btn primary big" onClick={next}>{last ? 'Quiz me' : 'Next'}</button></div>
     </>
   )
 }
@@ -128,7 +151,7 @@ function Choice({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; 
   const byMeaning = it.mode === 'meaning'
   return (
     <>
-      {byMeaning ? <div className="prompt head"><h1 className="word">{w.w}</h1><Say w={w.w} /></div>
+      {byMeaning ? <div className="prompt head"><h1 className="word">{w.w}</h1></div>
         : it.mode === 'word' ? <h1 className="prompt def">{w.m}</h1>
         : <h1 className="prompt sentence"><Sentence ex={w.ex} blank={!fb} /></h1>}
       <div className={`opts ${byMeaning ? '' : 'short'}`}>
@@ -184,7 +207,7 @@ function Flip({ w, answer }: { w: Word; answer: (r: Rating) => void }) {
         onPointerDown={e => { if (open) from.current = e.clientX }}
         onPointerMove={e => { if (from.current !== null) setDx(e.clientX - from.current) }}
         onPointerUp={end} onPointerLeave={end} onPointerCancel={() => { from.current = null; setDx(0) }}>
-        <div className="head"><h1 className="word">{w.w}</h1><Say w={w.w} /></div>
+        <div className="head"><h1 className="word">{w.w}</h1></div>
         {open ? <Details w={w} /> : <p className="note">Say the meaning to yourself first.</p>}
       </div>
       {open ? (

@@ -28,7 +28,7 @@ async function run(name, viewport) {
       if (!q.play) break
       const mode = q.typed ? 'type' : q.flip ? 'flip' : q.def ? 'word' : q.sent ? 'cloze' : q.opts.length ? 'meaning' : 'intro'
       if (!seen.has(mode)) { seen.add(mode); await new Promise(r => setTimeout(r, 260)); await shot('q-' + mode); await wide(mode) }
-      if (mode === 'intro') { await click('Got it'); continue }
+      if (mode === 'intro') { await p.click('.pager .primary'); await new Promise(r => setTimeout(r, 40)); continue }
       if (mode === 'flip') { await click('Show meaning'); await click(wrong(i) ? 'Forgot' : 'Good'); continue }
       const w = words.filter(w => q.word ? w.w === q.word : q.def ? w.m === q.def : norm(w.ex.replace(/\*.*\*/, '')) === norm(q.sent))
       if (mode === 'type') { if (wrong(i)) await click('I don’t know'); else { await p.type('.typed input', w[0].w); await click('Check') } }
@@ -50,6 +50,12 @@ async function run(name, viewport) {
   await click('Learn camp 1')
   await click('Add note'); await p.type('.notebox textarea', '1 trick: a bound book, Enter'); await p.keyboard.press('Enter'); await p.keyboard.type('line 2')
   check(await p.evaluate(() => document.querySelector('.word')?.textContent === 'abound' && !!document.querySelector('.play')), `${name}: typing a note does not trigger shortcuts`)
+  const word = () => p.evaluate(() => document.querySelector('.word')?.textContent)
+  await click('Done'); await click('Next'); const w2 = await word(); await click('Next'); const w3 = await word()
+  await click('Previous'); check(await word() === w2 && w2 !== 'abound', `${name}: Previous goes back a word`)
+  await p.keyboard.press('ArrowLeft'); await new Promise(r => setTimeout(r, 60)); check(await word() === 'abound', `${name}: left arrow goes back to the first word`)
+  await shot('pager')
+  await p.keyboard.press('ArrowRight'); await new Promise(r => setTimeout(r, 60)); await click('Next'); check(await word() === w3, `${name}: Next returns to the newest word`)
   check(await play(i => i % 9 === 4) > 90, `${name}: learned camp 1`)
   check((await p.evaluate(() => document.body.innerText)).includes('Camp 1 learned'), `${name}: offered the test`)
   await click('Take the test'); await play(i => i < 6)

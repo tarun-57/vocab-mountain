@@ -26,15 +26,6 @@ export const good = (combo: number) => { const i = Math.min(combo, 14); tone(not
 export const bad = () => { tone(196, 0, 0.22, 'sine', 0.1); tone(174, 0.08, 0.26, 'sine', 0.1); buzz([20, 50, 20]) }
 export const fanfare = () => { [0, 2, 3, 5, 7].forEach((n, i) => tone(note(n), i * 0.11, 0.4)); buzz([30, 60, 30, 60, 90]) }
 
-export const say = (w: string) => {
-  if (!('speechSynthesis' in window)) return
-  speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(w)
-  u.lang = 'en-US'
-  u.rate = 0.9
-  speechSynthesis.speak(u)
-}
-
 export function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const c = document.createElement('canvas')
