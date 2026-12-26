@@ -11,7 +11,7 @@ const rnd = () => { x = (x + 0x6d2b79f5) | 0; let t = Math.imul(x ^ (x >>> 15), 
 const words: Word[] = Array.from({ length: 1110 }, (_, i) => ({ id: `${Math.floor(i / 30) + 1}.${(i % 30) + 1}`, g: Math.floor(i / 30) + 1, w: 'w' + i, m: 'm', syn: [], ex: '', hook: '' }))
 let now = new Date(2027, 0, 4, 9).getTime()
 const start = dayKey(now)
-const st: State = { v: 1, epoch: 0, device: 'sim', cards: {}, cleared: {}, days: {}, mix: {}, cfg: { start, target: addDays(start, target), exam: addDays(start, target + extra), sound: false, u: 0 } }
+const st: State = { v: 1, epoch: 0, device: 'sim', cards: {}, cleared: {}, days: {}, mix: {}, notes: {}, cfg: { start, target: addDays(start, target), exam: addDays(start, target + extra), sound: false, u: 0 } }
 const SEC = { intro: 9, meaning: 6, word: 6, cloze: 9, flip: 7, type: 10 }
 
 function run(kind: SessionKind, max = 1e5) {

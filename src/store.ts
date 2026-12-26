@@ -10,12 +10,12 @@ const KEY = 'vocab-mountain'
 
 const blank = (): State => ({
   v: 1, epoch: 0, device: Math.random().toString(36).slice(2, 10), cfg: null,
-  cards: {}, cleared: {}, days: {}, mix: {},
+  cards: {}, cleared: {}, days: {}, mix: {}, notes: {},
 })
 const load = (): State => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (s?.v === 1) return s
+    if (s?.v === 1) return { ...s, notes: s.notes ?? {} }
   } catch { /* unreadable save: start fresh */ }
   return blank()
 }
@@ -40,8 +40,11 @@ export const setConfig = (c: Partial<Config>) => {
   state.cfg = { ...(state.cfg as Config), ...c, u: Date.now() }
   commit()
 }
+export const noteOf = (id: string) => state.notes[id]?.x ?? ''
+export const setNote = (id: string, x: string) => { state.notes[id] = { x, u: Date.now() }; commit() }
+
 export function resetAll() {
-  Object.assign(state, blank(), { device: state.device, epoch: state.epoch + 1 })
+  Object.assign(state, blank(), { device: state.device, epoch: state.epoch + 1, notes: state.notes })
   commit()
 }
 

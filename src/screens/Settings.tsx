@@ -41,7 +41,7 @@ export function Settings() {
         {msg && <p className="note" role="status">{msg}</p>}
       </section>
       <section><h2>Start over</h2>
-        {sure ? <><p>This erases all progress{status.user ? ' on every synced device' : ''}. Save a backup first if you might want it back.</p><div className="row"><button className="btn danger" onClick={resetAll}>Erase progress</button><button className="btn" onClick={() => setSure(false)}>Keep it</button></div></>
+        {sure ? <><p>This erases all progress{status.user ? ' on every synced device' : ''}. Your notes are kept. Save a backup first if you might want it back.</p><div className="row"><button className="btn danger" onClick={resetAll}>Erase progress</button><button className="btn" onClick={() => setSure(false)}>Keep it</button></div></>
           : <button className="btn" onClick={() => setSure(true)}>Erase progress…</button>}
       </section>
     </div>

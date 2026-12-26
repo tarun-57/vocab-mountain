@@ -6,13 +6,14 @@ import { Home } from './screens/Home'
 import { Setup } from './screens/Setup'
 import { Words } from './screens/Words'
 import { Progress } from './screens/Progress'
+import { Notes } from './screens/Notes'
 import { Settings } from './screens/Settings'
 import { Play } from './screens/Play'
 
-export type Tab = 'climb' | 'words' | 'progress' | 'settings'
+export type Tab = 'climb' | 'words' | 'notes' | 'progress' | 'settings'
 export type Start = (k: SessionKind) => void
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'climb', label: 'Climb' }, { id: 'words', label: 'Words' },
+  { id: 'climb', label: 'Climb' }, { id: 'words', label: 'Words' }, { id: 'notes', label: 'Notes' },
   { id: 'progress', label: 'Progress' }, { id: 'settings', label: 'Settings' },
 ]
 const fromHash = () => TABS.find(t => '#' + t.id === location.hash)?.id ?? 'climb'
@@ -42,6 +43,7 @@ export function App() {
       <main className="page">
         {tab === 'climb' && <Home start={start} />}
         {tab === 'words' && <Words start={start} />}
+        {tab === 'notes' && <Notes />}
         {tab === 'progress' && <Progress start={start} />}
         {tab === 'settings' && <Settings />}
       </main>

@@ -6,7 +6,7 @@ import { distractors, shuffle, typedOk } from '../engine/quiz'
 import type { Item, Rating, Word } from '../engine/types'
 import { WORDS, commit, state, track } from '../store'
 import { bad, confetti, fanfare, good, say } from '../fx'
-import { Bar, Details, Icon, Say, Sentence } from '../ui'
+import { Bar, Details, Icon, Say, Sentence, writing } from '../ui'
 import { campStep } from './Home'
 
 const RATES: { r: Rating; label: string }[] = [{ r: 1, label: 'Forgot' }, { r: 2, label: 'Hard' }, { r: 3, label: 'Good' }, { r: 4, label: 'Easy' }]
@@ -53,6 +53,7 @@ export function Play({ kind, start, exit }: { kind: SessionKind; start: Start; e
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
+      if (writing(e)) return
       if (e.key === 'Escape') { if (over) exit(); else setOver(true) }
       if (fb && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); next() }
     }
@@ -98,7 +99,7 @@ function Question({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null
 function Intro({ w, done }: { w: Word; done: () => void }) {
   useEffect(() => {
     if (state.cfg?.sound) say(w.w)
-    const f = (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); done() } }
+    const f = (e: KeyboardEvent) => { if (!writing(e) && (e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); done() } }
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   }, [w, done])
@@ -116,6 +117,7 @@ function Choice({ it, w, fb, answer }: { it: Item; w: Word; fb: Outcome | null; 
   const choose = useCallback((o: Word) => { if (!fb) { setPick(o); answer(o === w ? 3 : 1, o === w ? undefined : o) } }, [fb, w, answer])
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
+      if (writing(e)) return
       if (fb) return
       if (opts[+e.key - 1]) choose(opts[+e.key - 1])
       if (e.key === '0') answer(1)
@@ -162,6 +164,7 @@ function Flip({ w, answer }: { w: Word; answer: (r: Rating) => void }) {
   const from = useRef<number | null>(null)
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
+      if (writing(e)) return
       if (!open && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setOpen(true) }
       if (open && RATES[+e.key - 1]) answer(RATES[+e.key - 1].r)
     }

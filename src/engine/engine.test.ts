@@ -10,7 +10,7 @@ import type { State, Word } from './types'
 
 const words = raw as Word[]
 const T0 = new Date(2027, 0, 4, 10).getTime()
-const fresh = (): State => ({ v: 1, epoch: 0, device: 'a', cards: {}, cleared: {}, days: {}, mix: {}, cfg: { start: '2027-01-04', target: '2027-01-18', exam: '2027-01-28', sound: false, u: 1 } })
+const fresh = (): State => ({ v: 1, epoch: 0, device: 'a', cards: {}, cleared: {}, days: {}, mix: {}, notes: {}, cfg: { start: '2027-01-04', target: '2027-01-18', exam: '2027-01-28', sound: false, u: 1 } })
 const play = (s: Session, now: number, right = true, max = 5000) => { let n = 0; while (s.current && n++ < max) s.answer(right || s.current.mode === 'intro' ? 3 : 1, now); return n }
 const clear = (st: State, g: number, now: number) => { play(new Session({ type: 'learn', group: g }, words, st, now), now); const t = new Session({ type: 'test', group: g }, words, st, now); play(t, now); return t }
 
@@ -125,6 +125,16 @@ describe('sync', () => {
     expect(strip(merge(merge(a, b), b))).toEqual(strip(merge(a, b)))
     expect(Object.keys(merge(a, b).cleared)).toEqual(['1', '2'])
     expect(Object.keys(merge(a, b).days['2027-01-04'])).toHaveLength(2)
+  })
+  it('keeps the newest note, syncs deletions and survives a reset', () => {
+    const a = fresh(), b = { ...fresh(), device: 'b', epoch: 1 }
+    a.notes = { '1.1': { x: 'old', u: 1 }, '1.2': { x: 'only a', u: 1 }, '1.3': { x: 'gone soon', u: 1 } }
+    b.notes = { '1.1': { x: 'new', u: 2 }, '1.3': { x: '', u: 2 } }
+    for (const m of [merge(a, b), merge(b, a)]) expect([m.notes['1.1'].x, m.notes['1.2'].x, m.notes['1.3'].x]).toEqual(['new', 'only a', ''])
+  })
+  it('accepts saves made before notes existed', () => {
+    const old = fresh() as Partial<State>; delete old.notes
+    expect(merge(fresh(), old as State).notes).toEqual({})
   })
   it('a reset beats older progress', () => {
     const a = fresh(); clear(a, 1, T0)

@@ -48,6 +48,8 @@ async function run(name, viewport) {
   await click('Start climbing'); await shot('home-new'); await wide('home')
   check(await p.evaluate(() => { const r = document.querySelector('.next .primary').getBoundingClientRect(); return r.bottom <= innerHeight }), `${name}: main button visible without scrolling`)
   await click('Learn camp 1')
+  await click('Add note'); await p.type('.notebox textarea', '1 trick: a bound book, Enter'); await p.keyboard.press('Enter'); await p.keyboard.type('line 2')
+  check(await p.evaluate(() => document.querySelector('.word')?.textContent === 'abound' && !!document.querySelector('.play')), `${name}: typing a note does not trigger shortcuts`)
   check(await play(i => i % 9 === 4) > 90, `${name}: learned camp 1`)
   check((await p.evaluate(() => document.body.innerText)).includes('Camp 1 learned'), `${name}: offered the test`)
   await click('Take the test'); await play(i => i < 6)
@@ -69,10 +71,12 @@ async function run(name, viewport) {
   await click('Review'); await play(i => i % 6 === 1, 60)
   await p.keyboard.press('Escape'); await new Promise(r => setTimeout(r, 100)); await shot('session-end')
   check(/Review \d+ words/.test(await p.evaluate(() => document.querySelector('.summary .primary').textContent)), `${name}: leaving early offers the rest of the review`)
-  await click('Back to the mountain'); await click('Endless')
+  await click('Back to the mountain'); await click('Notes')
+  check((await p.evaluate(() => document.querySelector('.notecard')?.innerText ?? '')).includes('line 2'), `${name}: note is on the Notes page after a reload`)
+  await click('Climb'); await click('Endless')
   check(await play(i => i % 8 === 1, 45) === 45, `${name}: endless keeps going`)
   await p.keyboard.press('Escape'); await new Promise(r => setTimeout(r, 100)); await click('Back to the mountain')
-  for (const t of ['Words', 'Progress', 'Settings']) { await click(t); await new Promise(r => setTimeout(r, 150)); await shot(t.toLowerCase()); await wide(t) }
+  for (const t of ['Words', 'Notes', 'Progress', 'Settings']) { await click(t); await new Promise(r => setTimeout(r, 150)); await shot(t.toLowerCase()); await wide(t) }
   await click('Progress'); await click('Drill mix-ups'); check(await play(() => false) >= 2, `${name}: mix-ups drill`)
   check(['intro', 'meaning', 'word', 'cloze', 'type', 'flip'].every(m => seen.has(m)), `${name}: every question type appeared`)
   const before = await p.evaluate(() => Object.keys(JSON.parse(localStorage['vocab-mountain']).cards).length)

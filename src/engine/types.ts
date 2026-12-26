@@ -38,6 +38,9 @@ export interface Config {
   u: number
 }
 
+/** An emptied note stays as a blank entry, so the deletion reaches other devices. */
+export interface Note { x: string; u: number }
+
 export interface State {
   v: 1
   epoch: number // bumped by a reset, so the reset wins on every device
@@ -47,6 +50,7 @@ export interface State {
   cleared: Record<string, number> // group -> time it was cleared
   days: Record<string, Record<string, DayStats>> // date -> device -> stats
   mix: Record<string, number> // "idA|idB" -> times confused
+  notes: Record<string, Note> // word id -> the learner's own note
 }
 
 export type Rating = 1 | 2 | 3 | 4 // Again, Hard, Good, Easy

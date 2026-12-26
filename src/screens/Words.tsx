@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Start } from '../App'
-import { WORDS, useStore } from '../store'
+import { WORDS, noteOf, useStore } from '../store'
 import { groupsOf, known, nextGroup } from '../engine/plan'
 import { recall } from '../engine/memory'
 import type { State, Word } from '../engine/types'
@@ -24,7 +24,7 @@ export function Words({ start }: { start: Start }) {
   })
   const [q, setQ] = useState('')
   const t = q.trim().toLowerCase()
-  const list = t ? WORDS.filter(w => w.w.includes(t) || w.m.toLowerCase().includes(t) || w.syn.some(s => s.includes(t))) : WORDS.filter(w => w.g === g)
+  const list = t ? WORDS.filter(w => w.w.includes(t) || w.m.toLowerCase().includes(t) || w.syn.some(s => s.includes(t)) || noteOf(w.id).toLowerCase().includes(t)) : WORDS.filter(w => w.g === g)
   const have = list.filter(w => known(st, w.id)).length
   const locked = !st.cleared[g] && g !== next
   return (
