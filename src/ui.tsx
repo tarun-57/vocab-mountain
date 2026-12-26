@@ -47,7 +47,7 @@ export function NoteBox({ w }: { w: Word }) {
   const own = { onClick: (e: React.MouseEvent) => e.stopPropagation(), onPointerDown: (e: React.PointerEvent) => e.stopPropagation() }
   if (edit) return (
     <div className="notebox" {...own}>
-      <textarea autoFocus rows={3} maxLength={2000} value={text} aria-label={`Your note for ${w.w}`} placeholder="Your own trick, translation or example"
+      <textarea autoFocus onFocus={e => e.target.setSelectionRange(text.length, text.length)} rows={3} maxLength={2000} value={text} aria-label={`Your note for ${w.w}`} placeholder="Your own trick, translation or example"
         onChange={e => setNote(w.id, e.target.value)} onKeyDown={e => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) setEdit(false) }} />
       <button type="button" className="btn" onClick={() => setEdit(false)}>Done</button>
     </div>

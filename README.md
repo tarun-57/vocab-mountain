@@ -24,11 +24,9 @@ npm run simulate -- 14 10   # simulated learner: 14 days of learning, 10 until t
 
 ## Sync between devices
 
-1. Create a free [Supabase](https://supabase.com) project and run `supabase/schema.sql` in its SQL editor.
-2. Under Authentication, turn off "Confirm email".
-3. Put the project URL and publishable key in `src/config.ts`, then push.
-4. In the app, open Settings and create an account. Sign in with it on your other devices.
-5. Turn off new sign-ups in Supabase, so only you can use it.
+Create an account in Settings, then sign in with it on your other devices. Progress and notes live in a Supabase project, where row-level security keeps each account to its own row. The key in `src/config.ts` is the public one.
+
+To run your own copy: create a Supabase project, run `supabase/schema.sql`, apply `supabase/config.toml`, and change `src/config.ts`. `scripts/e2e-sync.mjs` tests it.
 
 ## Code map
 

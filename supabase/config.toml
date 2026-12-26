@@ -1,0 +1,9 @@
+# Hosted auth settings, applied with: npx supabase config push --remote=<project ref>
+project_id = "vocab-mountain"
+
+[auth]
+site_url = "https://tarun-57.github.io/vocab-mountain/"
+minimum_password_length = 8
+
+[auth.email]
+enable_confirmations = false # one-person app: sign in straight away
